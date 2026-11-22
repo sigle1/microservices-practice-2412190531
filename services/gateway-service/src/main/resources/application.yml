@@ -1,0 +1,27 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth
+              uri: http://user-service:8080
+              predicates: [Path=/api/auth/**]
+            - id: users
+              uri: http://user-service:8080
+              predicates: [Path=/api/users/**]
+            - id: pets
+              uri: http://pet-service:8080
+              predicates: [Path=/api/pets/**]
+            - id: appointments
+              uri: http://appointment-service:8080
+              predicates: [Path=/api/appointments/**]
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

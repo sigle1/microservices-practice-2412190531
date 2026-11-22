@@ -23,6 +23,9 @@ public class UserController {
         this.userService = userService;
     }
 
+    @GetMapping("/admin-check")
+    public java.util.Map<String, String> adminCheck() { return java.util.Map.of("access", "admin"); }
+
     @PostMapping
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
         User user = userService.create(request.name(), request.phone());

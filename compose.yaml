@@ -1,6 +1,21 @@
 name: petcare-microservices
 
 services:
+  gateway-service:
+    build: ./services/gateway-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      user-service:
+        condition: service_started
+      pet-service:
+        condition: service_started
+      appointment-service:
+        condition: service_started
+    networks: [petcare]
+
   nacos:
     image: nacos/nacos-server:v3.2.4
     environment:
@@ -52,6 +67,9 @@ services:
   user-service:
     build: ./services/user-service
     environment:
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set DEMO_USER_PASSWORD in .env}
       MYSQL_URL: jdbc:mysql://mysql:3306/user_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: user_app
       MYSQL_PASSWORD: ${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}
@@ -61,8 +79,6 @@ services:
       NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
-    ports:
-      - "${USER_PORT:-8081}:8080"
     depends_on:
       mysql:
         condition: service_healthy
@@ -74,6 +90,7 @@ services:
   pet-service:
     build: ./services/pet-service
     environment:
+      INSTANCE_ID: pet-a
       MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
       MYSQL_PASSWORD: ${PET_DB_PASSWORD:?set PET_DB_PASSWORD in .env}
@@ -83,8 +100,27 @@ services:
       NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
-    ports:
-      - "${PET_PORT:-8082}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks:
+      - petcare
+
+  pet-service-b:
+    build: ./services/pet-service
+    environment:
+      INSTANCE_ID: pet-b
+      MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      MYSQL_USERNAME: pet_app
+      MYSQL_PASSWORD: ${PET_DB_PASSWORD:?set PET_DB_PASSWORD in .env}
+      MYSQL_DRIVER: com.mysql.cj.jdbc.Driver
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
       mysql:
         condition: service_healthy
@@ -100,21 +136,19 @@ services:
       MYSQL_USERNAME: appointment_app
       MYSQL_PASSWORD: ${APPOINTMENT_DB_PASSWORD:?set APPOINTMENT_DB_PASSWORD in .env}
       MYSQL_DRIVER: com.mysql.cj.jdbc.Driver
-      PET_SERVICE_CONNECT_TIMEOUT: 2s
-      PET_SERVICE_READ_TIMEOUT: 3s
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
-    ports:
-      - "${APPOINTMENT_PORT:-8083}:8080"
     depends_on:
       mysql:
         condition: service_healthy
       nacos:
         condition: service_healthy
       pet-service:
+        condition: service_started
+      pet-service-b:
         condition: service_started
     networks:
       - petcare

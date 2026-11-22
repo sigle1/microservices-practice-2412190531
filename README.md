@@ -356,3 +356,63 @@ cd ../appointment-service && mvn test
 ```
 
 appointment-service 的测试覆盖当前实例地址每次重新获取、实例列表为空返回 503 且不写库、远端 404 保留业务语义，以及正常通过发现实例创建预约。
+
+## 第 08 周：OpenFeign 与多实例负载均衡
+
+第 08 周把 appointment-service → pet-service 的调用从 `RestTemplate` + `DiscoveryClient` 改为 OpenFeign，并把 pet-service 扩展为两个实例。预约接口仍为 `POST /api/appointments`，宠物校验仍调用 `GET /api/pets/{id}`。
+
+### 启动与验证
+
+```bash
+docker compose up -d --build
+docker compose ps
+bash scripts/e2e-test.sh
+```
+
+两个 pet-service 实例：
+
+| Compose 服务 | INSTANCE_ID | 宿主机端口 |
+| --- | --- | ---: |
+| pet-service | pet-a | 8082 |
+| pet-service-b | pet-b | 8084 |
+
+两个实例注册为同一个 Nacos 服务名 `pet-service`，appointment-service 只使用服务名调用。预约响应包含 `petInstanceId`，e2e 脚本会检查 `pet-a` 和 `pet-b` 都实际处理过请求。
+
+依赖不可用验证：
+
+```bash
+E2E_DEPENDENCY_DOWN=1 bash scripts/e2e-test.sh
+```
+
+该模式会停止两个 pet 实例，确认创建预约返回 503，然后尝试恢复实例。
+
+### 关键文件
+
+- 调用链路：[docs/service-communication.md](docs/service-communication.md)
+- Feign Client：`services/appointment-service/src/main/java/com/zjgsu/chr/appointment/client/PetServiceClient.java`
+- 调用与异常处理：`.../client/PetClient.java`
+- 两实例编排：`compose.yaml`
+- 端到端脚本：`scripts/e2e-test.sh`
+- 本周说明：`docs/homework/week-08/index.md`
+
+### 测试
+
+```bash
+cd services/appointment-service && mvn test
+cd ../pet-service && mvn test
+```
+
+测试使用 H2、关闭 Nacos 自动注册并模拟 Feign Client，不依赖真实 Nacos 或 MySQL。
+# Week 09：网关与 JWT 课堂实践
+
+网关工程位于 `services/gateway-service`，通过 `http://localhost:8080` 作为统一入口；用户、宠物、预约服务的宿主机端口已关闭。使用 `docker compose up -d --build` 启动（首次启动 Nacos 仍需按下方说明初始化）。
+
+测试账号为 `admin`（`ADMIN`）和 `student`（`USER`）。首次启动前在未提交的 `.env` 中分别设置 `DEMO_ADMIN_PASSWORD`、`DEMO_USER_PASSWORD`，并以至少 32 字节随机字符串设置 `JWT_SECRET`；复制 `.env.example` 后请替换所有占位值。账号只在不存在时初始化，密码以 BCrypt 哈希保存，之后修改环境变量不会重置已存在账号。
+
+在 Bash 中将测试密码设置为与初始化时一致的值后运行 `bash scripts/auth-test.sh`，脚本覆盖登录、401、403、身份头伪造和管理员访问；具体路由及信任边界见 [安全说明](docs/security.md)。课堂测试环境仅用于本机练习，不应把真实密码或 Token 提交到仓库。
+
+```bash
+export DEMO_USER_PASSWORD='与 .env 中的普通用户密码一致'
+export DEMO_ADMIN_PASSWORD='与 .env 中的管理员密码一致'
+bash scripts/auth-test.sh
+```

@@ -7,29 +7,32 @@
 | 单体模块 | 微服务 | 端口 | 职责 | 独立数据库与拥有表 |
 | --- | --- | ---: | --- | --- |
 | 主人资料（由宠物主人信息演进） | user-service | 8081 | 管理主人基本资料 | `user_db`：`app_users` |
-| 宠物档案 | pet-service | 8082 | 管理宠物资料，仅保存主人 ID | `pet_db`：`pets` |
+| 宠物档案 | pet-service | 8082 / 8084 | 管理宠物资料，仅保存主人 ID；两个实例共用 pet_db | `pet_db`：`pets` |
 | 预约管理 | appointment-service | 8083 | 校验宠物、创建预约、校验重复预约 | `appointment_db`：`appointments` |
 
 每个服务只读写自己数据库中的表：`pets.owner_id` 与 `appointments.pet_id` 都只是跨服务 ID，不建立跨库外键。服务不得直接使用其他服务的 Repository。
 
 ## 调用关系
 
-预约创建流程为：客户端请求 appointment-service；预约服务先从 Nacos 的 `PERSONAL_GROUP` 分组发现 pet-service 的当前实例，再使用该实例 URI 调用 `GET /api/pets/{id}` 校验宠物；宠物存在后才在 `appointment_db` 写入预约。实例列表为空或连接失败返回 503；宠物不存在返回 404；失败时预约服务不会写入本地数据。
+预约创建流程为：客户端请求 appointment-service；预约服务通过 OpenFeign 以服务名 `pet-service` 发起调用，Feign 从 Nacos 的 `PERSONAL_GROUP` 分组取得当前实例，并由 Spring Cloud LoadBalancer 选择一个实例访问 `GET /api/pets/{id}`；宠物存在后才在 `appointment_db` 写入预约。无实例或连接失败返回 503；宠物不存在返回 404；失败时预约服务不会写入本地数据。
 
 ```mermaid
 flowchart LR
     C[客户端] --> U[user-service :8081]
-    C --> P[pet-service :8082]
+    C --> P1[pet-service / pet-a :8082]
+    C --> P2[pet-service / pet-b :8084]
     C --> A[appointment-service :8083]
-    A -- "DiscoveryClient.getInstances('pet-service')" --> N[Nacos :8848 / PERSONAL_GROUP]
-    N -. 返回实例 URI .-> A
-    A -- "GET /api/pets/{id}" --> P
+    A -- "OpenFeign: pet-service GET /api/pets/{id}" --> N[Nacos :8848 / PERSONAL_GROUP]
+    N -. 返回两个实例 .-> L[Spring Cloud LoadBalancer]
+    L --> P1
+    L --> P2
     U --> UDB[(user_db / app_users)]
-    P --> PDB[(pet_db / pets)]
+    P1 --> PDB[(pet_db / pets)]
+    P2 --> PDB
     A --> ADB[(appointment_db / appointments)]
 ```
 
-第 07 周新增 Nacos 3.2.4 作为注册中心，三个服务使用与本设计一致的服务名注册到同一命名空间和 `PERSONAL_GROUP` 分组。appointment-service 不再保存 pet-service 的固定 HTTP 地址，而是在每次创建预约时调用 `DiscoveryClient.getInstances("pet-service")`，取当前实例 URI 后访问原有业务路径。
+第 07 周接入 Nacos 3.2.4，三个服务使用与本设计一致的服务名注册到同一命名空间和 `PERSONAL_GROUP` 分组。第 08 周 appointment-service 改用 OpenFeign 声明式调用，pet-service 运行 `pet-a`、`pet-b` 两个实例，二者注册为同一服务名共享 `pet_db`；Feign 按服务名获取实例，LoadBalancer 实际分发请求，预约响应返回 `petInstanceId` 用于核对。
 
 ## 设计结论
 

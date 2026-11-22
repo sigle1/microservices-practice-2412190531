@@ -1,5 +1,7 @@
 server:
   port: 8080
+  error:
+    include-message: always
 spring:
   application:
     name: appointment-service
@@ -11,6 +13,12 @@ spring:
         password: "${NACOS_PASSWORD:}"
         namespace: "${NACOS_NAMESPACE:}"
         group: "${NACOS_GROUP:PERSONAL_GROUP}"
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 3000
   datasource:
     url: "${MYSQL_URL:jdbc:h2:mem:appointment_service;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}"
     username: "${MYSQL_USERNAME:sa}"
@@ -20,10 +28,6 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
-pet-service:
-  service-name: "pet-service"
-  connect-timeout: "${PET_SERVICE_CONNECT_TIMEOUT:2s}"
-  read-timeout: "${PET_SERVICE_READ_TIMEOUT:3s}"
 management:
   endpoints:
     web:

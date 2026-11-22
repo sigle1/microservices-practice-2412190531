@@ -25,15 +25,17 @@ public class AppointmentController {
 
     @PostMapping
     public ResponseEntity<AppointmentResponse> create(@Valid @RequestBody CreateAppointmentRequest request) {
-        Appointment appointment = appointmentService.create(
+        AppointmentService.AppointmentCreated created = appointmentService.create(
                 request.petId(), request.appointmentTime(), request.reason());
+        Appointment appointment = created.appointment();
         return ResponseEntity.created(URI.create("/api/appointments/" + appointment.getId()))
                 .body(new AppointmentResponse(appointment.getId(), appointment.getPetId(),
-                        appointment.getAppointmentTime(), appointment.getReason(), appointment.getStatus()));
+                        appointment.getAppointmentTime(), appointment.getReason(),
+                        appointment.getStatus(), created.petInstanceId()));
     }
 
     public record CreateAppointmentRequest(@NotNull Long petId, @NotNull LocalDateTime appointmentTime,
                                            @NotBlank String reason) { }
     public record AppointmentResponse(Long id, Long petId, LocalDateTime appointmentTime,
-                                      String reason, String status) { }
+                                      String reason, String status, String petInstanceId) { }
 }

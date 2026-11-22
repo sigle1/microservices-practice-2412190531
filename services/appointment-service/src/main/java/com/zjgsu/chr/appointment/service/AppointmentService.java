@@ -1,6 +1,7 @@
 package com.zjgsu.chr.appointment.service;
 
 import com.zjgsu.chr.appointment.client.PetClient;
+import com.zjgsu.chr.appointment.client.PetServiceClient;
 import com.zjgsu.chr.appointment.model.Appointment;
 import com.zjgsu.chr.appointment.repository.AppointmentRepository;
 import java.time.LocalDateTime;
@@ -21,12 +22,16 @@ public class AppointmentService {
     }
 
     @Transactional
-    public Appointment create(Long petId, LocalDateTime appointmentTime, String reason) {
+    public AppointmentCreated create(Long petId, LocalDateTime appointmentTime, String reason) {
         // Cross-service validation happens before this service writes its own appointment data.
-        petClient.requirePet(petId);
+        PetServiceClient.PetSummary pet = petClient.requirePet(petId);
         if (appointmentRepository.existsByPetIdAndAppointmentTime(petId, appointmentTime)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "同一宠物不能在同一时段重复预约");
         }
-        return appointmentRepository.save(new Appointment(petId, appointmentTime, reason));
+        Appointment saved = appointmentRepository.save(
+                new Appointment(petId, appointmentTime, reason));
+        return new AppointmentCreated(saved, pet.instanceId());
     }
+
+    public record AppointmentCreated(Appointment appointment, String petInstanceId) { }
 }

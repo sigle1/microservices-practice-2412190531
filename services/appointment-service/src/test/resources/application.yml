@@ -12,7 +12,3 @@ spring:
     hibernate:
       ddl-auto: create-drop
     open-in-view: false
-pet-service:
-  service-name: pet-service
-  connect-timeout: 1s
-  read-timeout: 1s
