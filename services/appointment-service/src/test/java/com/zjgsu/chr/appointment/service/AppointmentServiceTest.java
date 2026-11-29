@@ -58,4 +58,17 @@ class AppointmentServiceTest {
         assertEquals(503, exception.getStatusCode().value());
         assertEquals(0, appointmentRepository.count());
     }
+
+    @Test
+    void disabledPolicyRejectsBeforeCallingPetServiceOrWriting() {
+        AppointmentPolicy disabled = org.mockito.Mockito.mock(AppointmentPolicy.class);
+        AppointmentRepository repo = org.mockito.Mockito.mock(AppointmentRepository.class);
+        PetClient client = org.mockito.Mockito.mock(PetClient.class);
+        when(disabled.isEnabled()).thenReturn(false);
+        AppointmentService service = new AppointmentService(repo, client, disabled);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.create(7L, LocalDateTime.of(2030, 1, 1, 10, 0), "check"));
+        assertEquals(503, ex.getStatusCode().value());
+        org.mockito.Mockito.verifyNoInteractions(repo, client);
+    }
 }

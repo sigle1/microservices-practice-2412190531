@@ -90,6 +90,7 @@ services:
   pet-service:
     build: ./services/pet-service
     environment:
+      CONFIG_ENV: ${CONFIG_ENV:-dev}
       INSTANCE_ID: pet-a
       MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
@@ -111,6 +112,7 @@ services:
   pet-service-b:
     build: ./services/pet-service
     environment:
+      CONFIG_ENV: ${CONFIG_ENV:-dev}
       INSTANCE_ID: pet-b
       MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
@@ -132,6 +134,7 @@ services:
   appointment-service:
     build: ./services/appointment-service
     environment:
+      CONFIG_ENV: ${CONFIG_ENV:-dev}
       MYSQL_URL: jdbc:mysql://mysql:3306/appointment_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: appointment_app
       MYSQL_PASSWORD: ${APPOINTMENT_DB_PASSWORD:?set APPOINTMENT_DB_PASSWORD in .env}

@@ -3,22 +3,23 @@ server:
   error:
     include-message: always
 spring:
+  config:
+    import: "optional:nacos:appointment-service-${CONFIG_ENV:dev}.properties?group=PETCARE_CONFIG&refreshEnabled=true"
   application:
     name: appointment-service
   cloud:
     nacos:
+      config:
+        server-addr: "${NACOS_SERVER_ADDR:localhost:8848}"
+        username: "${NACOS_USERNAME:nacos}"
+        password: "${NACOS_PASSWORD:}"
+        namespace: "${NACOS_NAMESPACE:}"
       discovery:
         server-addr: "${NACOS_SERVER_ADDR:localhost:8848}"
         username: "${NACOS_USERNAME:nacos}"
         password: "${NACOS_PASSWORD:}"
         namespace: "${NACOS_NAMESPACE:}"
         group: "${NACOS_GROUP:PERSONAL_GROUP}"
-    openfeign:
-      client:
-        config:
-          default:
-            connectTimeout: 2000
-            readTimeout: 3000
   datasource:
     url: "${MYSQL_URL:jdbc:h2:mem:appointment_service;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}"
     username: "${MYSQL_USERNAME:sa}"

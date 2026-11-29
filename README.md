@@ -416,3 +416,7 @@ export DEMO_USER_PASSWORD='与 .env 中的普通用户密码一致'
 export DEMO_ADMIN_PASSWORD='与 .env 中的管理员密码一致'
 bash scripts/auth-test.sh
 ```
+
+## Week 10：Nacos Config
+
+先复制 `.env.example` 为 `.env`，设置本地密码、JWT 密钥及 `CONFIG_ENV=dev`；不要提交 `.env`。按 [配置说明](docs/configuration.md) 将 `config/nacos/` 中的四份非敏感配置发布至 Nacos，然后运行 `docker compose up -d --build`。本地测试时在 Bash 中设置 `NACOS_PASSWORD` 和 `DEMO_USER_PASSWORD` 为 `.env` 中对应的值，执行 `bash scripts/config-test.sh`。切换为 `test` 时还需设置 `CONFIG_ENV=test` 并重新创建服务容器。

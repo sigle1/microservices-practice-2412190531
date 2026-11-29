@@ -15,14 +15,19 @@ public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
     private final PetClient petClient;
+    private final AppointmentPolicy policy;
 
-    public AppointmentService(AppointmentRepository appointmentRepository, PetClient petClient) {
+    public AppointmentService(AppointmentRepository appointmentRepository, PetClient petClient, AppointmentPolicy policy) {
         this.appointmentRepository = appointmentRepository;
         this.petClient = petClient;
+        this.policy = policy;
     }
 
     @Transactional
     public AppointmentCreated create(Long petId, LocalDateTime appointmentTime, String reason) {
+        if (!policy.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "预约服务暂时关闭");
+        }
         // Cross-service validation happens before this service writes its own appointment data.
         PetServiceClient.PetSummary pet = petClient.requirePet(petId);
         if (appointmentRepository.existsByPetIdAndAppointmentTime(petId, appointmentTime)) {

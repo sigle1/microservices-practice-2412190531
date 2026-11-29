@@ -1,10 +1,17 @@
 server:
   port: 8080
 spring:
+  config:
+    import: "optional:nacos:pet-service-${CONFIG_ENV:dev}.properties?group=PETCARE_CONFIG&refreshEnabled=true"
   application:
     name: pet-service
   cloud:
     nacos:
+      config:
+        server-addr: "${NACOS_SERVER_ADDR:localhost:8848}"
+        username: "${NACOS_USERNAME:nacos}"
+        password: "${NACOS_PASSWORD:}"
+        namespace: "${NACOS_NAMESPACE:}"
       discovery:
         server-addr: "${NACOS_SERVER_ADDR:localhost:8848}"
         username: "${NACOS_USERNAME:nacos}"
