@@ -1,6 +1,20 @@
 name: petcare-microservices
 
 services:
+  rabbitmq:
+    image: rabbitmq:4.3.6-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-petcare}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    ports: ["127.0.0.1:${RABBITMQ_PORT:-25672}:15672"]
+    volumes: [rabbitmq_data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks: [petcare]
+
   gateway-service:
     build: ./services/gateway-service
     environment:
@@ -90,6 +104,9 @@ services:
   pet-service:
     build: ./services/pet-service
     environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
       INSTANCE_ID: pet-a
       MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
@@ -102,6 +119,8 @@ services:
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       nacos:
@@ -112,6 +131,9 @@ services:
   pet-service-b:
     build: ./services/pet-service
     environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
       INSTANCE_ID: pet-b
       MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
@@ -124,6 +146,8 @@ services:
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       nacos:
@@ -134,6 +158,9 @@ services:
   appointment-service:
     build: ./services/appointment-service
     environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
       MYSQL_URL: jdbc:mysql://mysql:3306/appointment_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: appointment_app
@@ -145,6 +172,8 @@ services:
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       nacos:
@@ -157,6 +186,7 @@ services:
       - petcare
 
 volumes:
+  rabbitmq_data:
   microservices_mysql_data:
   nacos_data:
 

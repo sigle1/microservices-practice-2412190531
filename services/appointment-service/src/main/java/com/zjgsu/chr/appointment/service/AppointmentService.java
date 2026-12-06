@@ -13,6 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AppointmentService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher events;
     private final AppointmentRepository appointmentRepository;
     private final PetClient petClient;
     private final AppointmentPolicy policy;
@@ -35,6 +37,7 @@ public class AppointmentService {
         }
         Appointment saved = appointmentRepository.save(
                 new Appointment(petId, appointmentTime, reason));
+        events.publishEvent(new com.zjgsu.chr.appointment.messaging.AppointmentEvent(saved.getId(), petId, appointmentTime.toString()));
         return new AppointmentCreated(saved, pet.instanceId());
     }
 
