@@ -1,6 +1,15 @@
 name: petcare-microservices
 
 services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [petcare]
+
   rabbitmq:
     image: rabbitmq:4.3.6-management
     environment:
@@ -19,9 +28,19 @@ services:
     build: ./services/gateway-service
     environment:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?set NACOS_PASSWORD in .env}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       user-service:
         condition: service_started
       pet-service:
@@ -59,24 +78,53 @@ services:
     networks:
       - petcare
 
-  mysql:
+  user-db:
     image: mysql:8.4.11
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
-      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}
-      PET_DB_PASSWORD: ${PET_DB_PASSWORD:?set PET_DB_PASSWORD in .env}
-      APPOINTMENT_DB_PASSWORD: ${APPOINTMENT_DB_PASSWORD:?set APPOINTMENT_DB_PASSWORD in .env}
-    volumes:
-      - microservices_mysql_data:/var/lib/mysql
-      - ./scripts/init-microservices.sh:/docker-entrypoint-initdb.d/init-microservices.sh:ro
+      MYSQL_DATABASE: user_db
+      MYSQL_USER: user_app
+      MYSQL_PASSWORD: ${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}
+    volumes: [user_mysql_data:/var/lib/mysql]
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
       retries: 20
       start_period: 20s
-    networks:
-      - petcare
+    networks: [petcare]
+
+  pet-db:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: pet_db
+      MYSQL_USER: pet_app
+      MYSQL_PASSWORD: ${PET_DB_PASSWORD:?set PET_DB_PASSWORD in .env}
+    volumes: [pet_mysql_data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [petcare]
+
+  appointment-db:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: appointment_db
+      MYSQL_USER: appointment_app
+      MYSQL_PASSWORD: ${APPOINTMENT_DB_PASSWORD:?set APPOINTMENT_DB_PASSWORD in .env}
+    volumes: [appointment_mysql_data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [petcare]
 
   user-service:
     build: ./services/user-service
@@ -84,7 +132,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set DEMO_USER_PASSWORD in .env}
-      MYSQL_URL: jdbc:mysql://mysql:3306/user_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      MYSQL_URL: jdbc:mysql://user-db:3306/user_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: user_app
       MYSQL_PASSWORD: ${USER_DB_PASSWORD:?set USER_DB_PASSWORD in .env}
       MYSQL_DRIVER: com.mysql.cj.jdbc.Driver
@@ -94,7 +142,7 @@ services:
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
-      mysql:
+      user-db:
         condition: service_healthy
       nacos:
         condition: service_healthy
@@ -104,12 +152,14 @@ services:
   pet-service:
     build: ./services/pet-service
     environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_TIMEOUT: 1s
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
       INSTANCE_ID: pet-a
-      MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      MYSQL_URL: jdbc:mysql://pet-db:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
       MYSQL_PASSWORD: ${PET_DB_PASSWORD:?set PET_DB_PASSWORD in .env}
       MYSQL_DRIVER: com.mysql.cj.jdbc.Driver
@@ -119,9 +169,11 @@ services:
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      mysql:
+      pet-db:
         condition: service_healthy
       nacos:
         condition: service_healthy
@@ -131,12 +183,14 @@ services:
   pet-service-b:
     build: ./services/pet-service
     environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_TIMEOUT: 1s
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
       INSTANCE_ID: pet-b
-      MYSQL_URL: jdbc:mysql://mysql:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      MYSQL_URL: jdbc:mysql://pet-db:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
       MYSQL_PASSWORD: ${PET_DB_PASSWORD:?set PET_DB_PASSWORD in .env}
       MYSQL_DRIVER: com.mysql.cj.jdbc.Driver
@@ -146,9 +200,11 @@ services:
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
       NACOS_GROUP: ${NACOS_GROUP:-PERSONAL_GROUP}
     depends_on:
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      mysql:
+      pet-db:
         condition: service_healthy
       nacos:
         condition: service_healthy
@@ -162,7 +218,7 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
-      MYSQL_URL: jdbc:mysql://mysql:3306/appointment_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      MYSQL_URL: jdbc:mysql://appointment-db:3306/appointment_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: appointment_app
       MYSQL_PASSWORD: ${APPOINTMENT_DB_PASSWORD:?set APPOINTMENT_DB_PASSWORD in .env}
       MYSQL_DRIVER: com.mysql.cj.jdbc.Driver
@@ -174,7 +230,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      mysql:
+      appointment-db:
         condition: service_healthy
       nacos:
         condition: service_healthy
@@ -188,6 +244,9 @@ services:
 volumes:
   rabbitmq_data:
   microservices_mysql_data:
+  user_mysql_data:
+  pet_mysql_data:
+  appointment_mysql_data:
   nacos_data:
 
 networks:

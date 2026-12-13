@@ -1,9 +1,20 @@
 server:
   port: 8080
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   application:
     name: gateway-service
   cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:}
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:PERSONAL_GROUP}
     gateway:
       server:
         webflux:
@@ -15,11 +26,17 @@ spring:
               uri: http://user-service:8080
               predicates: [Path=/api/users/**]
             - id: pets
-              uri: http://pet-service:8080
+              uri: lb://pet-service
               predicates: [Path=/api/pets/**]
             - id: appointments
               uri: http://appointment-service:8080
               predicates: [Path=/api/appointments/**]
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
 management:
   endpoints:
     web:

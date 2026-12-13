@@ -1,5 +1,8 @@
 server:
   port: 8080
+petcare:
+  cache:
+    pet-ttl-seconds: ${PET_CACHE_TTL_SECONDS:1800}
 spring:
   config:
     import: "optional:nacos:pet-service-${CONFIG_ENV:dev}.properties?group=PETCARE_CONFIG&refreshEnabled=true"

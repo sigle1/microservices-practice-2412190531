@@ -33,6 +33,10 @@ public class Pet {
         this.species = species;
     }
 
+    public static Pet cached(Long id, Long ownerId, String name, String species) { Pet p = new Pet(ownerId, name, species); p.id = id; return p; }
+
+    public void update(String name, String species) { this.name = name; this.species = species; }
+
     public Long getId() { return id; }
     public Long getOwnerId() { return ownerId; }
     public String getName() { return name; }
