@@ -126,6 +126,22 @@ services:
       start_period: 20s
     networks: [petcare]
 
+  notification-db:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: notification_db
+      MYSQL_USER: notification_app
+      MYSQL_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}
+    volumes: [notification_mysql_data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [petcare]
+
   user-service:
     build: ./services/user-service
     environment:
@@ -158,6 +174,7 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
+      SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP: "false"
       INSTANCE_ID: pet-a
       MYSQL_URL: jdbc:mysql://pet-db:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
@@ -189,6 +206,7 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
       CONFIG_ENV: ${CONFIG_ENV:-dev}
+      SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP: "false"
       INSTANCE_ID: pet-b
       MYSQL_URL: jdbc:mysql://pet-db:3306/pet_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       MYSQL_USERNAME: pet_app
@@ -214,6 +232,11 @@ services:
   appointment-service:
     build: ./services/appointment-service
     environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_TIMEOUT: 1s
+      SPRING_RABBITMQ_PUBLISHER_CONFIRM_TYPE: correlated
+      SPRING_RABBITMQ_PUBLISHER_RETURNS: "true"
+      SPRING_RABBITMQ_TEMPLATE_MANDATORY: "true"
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
@@ -241,12 +264,32 @@ services:
     networks:
       - petcare
 
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      SPRING_APPLICATION_NAME: notification-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://notification-db:3306/notification_db?serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: notification_app
+      SPRING_DATASOURCE_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set NOTIFICATION_DB_PASSWORD in .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_OPEN_IN_VIEW: "false"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-petcare}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [petcare]
+
 volumes:
   rabbitmq_data:
   microservices_mysql_data:
   user_mysql_data:
   pet_mysql_data:
   appointment_mysql_data:
+  notification_mysql_data:
   nacos_data:
 
 networks:

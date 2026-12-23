@@ -28,6 +28,9 @@ spring:
             - id: pets
               uri: lb://pet-service
               predicates: [Path=/api/pets/**]
+            - id: notifications
+              uri: http://notification-service:8080
+              predicates: [Path=/api/notifications/**]
             - id: appointments
               uri: http://appointment-service:8080
               predicates: [Path=/api/appointments/**]

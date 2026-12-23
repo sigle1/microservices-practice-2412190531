@@ -19,6 +19,8 @@ public class UserService {
         return userRepository.save(new User(name, phone));
     }
 
+    public java.util.List<User> findAll() { return userRepository.findAll(); }
+
     public User findById(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在: " + id));

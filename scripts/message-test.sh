@@ -13,7 +13,7 @@ response=$(curl -fsS -H "$auth" -H 'Content-Type: application/json' -d "$body" "
 id=$(printf '%s' "$response" | python -c 'import json,sys;print(json.load(sys.stdin)["id"])')
 for i in {1..20}; do
   sent=$(docker compose logs --no-color appointment-service | grep 'APPOINTMENT_EVENT_SENT' | grep -F "\"appointmentId\":$id," || true)
-  received=$(docker compose logs --no-color pet-service pet-service-b | grep 'APPOINTMENT_EVENT_CONSUMED' | grep -F "\"appointmentId\":$id," || true)
+  received=$(docker compose logs --no-color notification-service | grep 'APPOINTMENT_EVENT_CONSUMED' | grep -F "\"appointmentId\":$id," || true)
   if [[ -n "$sent" && -n "$received" ]]; then echo "PASS: appointment $id created"; echo "$sent"; echo "$received"; exit 0; fi
   sleep 2
 done
